@@ -98,9 +98,8 @@
     cards.forEach(c => io.observe(c));
   } else cards.forEach(c => c.classList.add('in'));
 
-  // Liquid glass plates: clean Apple-style glass whose edge carries a very slight ripple and eases toward the pointer
-  const PAD = 18, RAD = 20, STEP = 10, AMP = 1.4, PUSH = 6, REACH = 140, FLOW = 4;
-  let sv = 0, lastY = scrollY; // smoothed scroll speed: scrolling sends a travelling ripple around every plate
+  // Liquid glass plates with a clean, static rounded edge and pointer-lit surface
+  const PAD = 18, RAD = 20, STEP = 10;
   const NS = 'http://www.w3.org/2000/svg', mk = (t, a) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); return n; };
   const plates = [...document.querySelectorAll('.card,.panel')].map((el, n) => {
     const gl = document.createElement('div'); gl.className = 'gl';
@@ -112,7 +111,7 @@
     const glow = mk('path', { class: 'glow', 'clip-path': `url(#cp${n})` }); // soft inner edge light, clipped to the glass shape
     const path = mk('path', { stroke: `url(#${id})` }); svg.append(defs, glow, path);
     el.prepend(sh, gl, svg);
-    return { el, gl, path, shp, cpp, glow, w: 0, h: 0, pts: [], off: [], vel: [], ph: Math.random() * 6.28 };
+    return { el, gl, path, shp, cpp, glow, w: 0, h: 0, pts: [] };
   });
   function outline(w, h) {
     const pts = [], seg = (x0, y0, x1, y1, nx, ny) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / STEP)); for (let i = 0; i < n; i++) pts.push([x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, nx, ny]); };
@@ -124,31 +123,22 @@
   const smooth = q => { const m = (a, b) => ((a[0] + b[0]) / 2).toFixed(1) + ',' + ((a[1] + b[1]) / 2).toFixed(1), n = q.length;
     let d = 'M' + m(q[n - 1], q[0]); for (let i = 0; i < n; i++) d += 'Q' + q[i][0].toFixed(1) + ',' + q[i][1].toFixed(1) + ' ' + m(q[i], q[(i + 1) % n]); return d + 'Z'; };
   let ptr = null, raf = 0, hold = 0;
-  function frame(now) {
-    raf = 0; let busy = false;
-    const dy = scrollY - lastY; lastY = scrollY; sv = sv * .86 + dy * .14; const flow = Math.min(FLOW, Math.abs(sv) * .22);
+  function frame() {
+    raf = 0;
     for (const p of plates) {
       const r = p.el.getBoundingClientRect(), first = !p.pts.length;
       if (!first && (r.bottom < -80 || r.top > innerHeight + 80)) continue;
       if (first || p.w !== p.el.offsetWidth || p.h !== p.el.offsetHeight) {
         p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; p.pts = outline(p.w, p.h);
-        p.off = p.pts.map((_, i) => AMP * Math.sin(i * STEP * .11 + p.ph)); p.vel = p.pts.map(() => 0);
+        const d = smooth(p.pts.map(([x, y]) => [x + PAD, y + PAD]));
+        p.gl.style.clipPath = `path('${d}')`;
+        p.path.setAttribute('d', d); p.shp.setAttribute('d', d); p.cpp.setAttribute('d', d); p.glow.setAttribute('d', d);
       }
       const px = ptr ? ptr.x - r.left : -9999, py = ptr ? ptr.y - r.top : -9999;
-      let e = first ? 1 : 0; const q = [];
-      p.pts.forEach(([x, y, nx, ny], i) => {
-        const dist = Math.hypot(x - px, y - py), k = dist < REACH ? 1 - dist / REACH : 0;
-        const target = AMP * Math.sin(i * STEP * .11 + p.ph) + flow * Math.sin(i * STEP * .07 - now * .006 + p.ph) + PUSH * k * k * (3 - 2 * k);
-        p.vel[i] = (p.vel[i] + (target - p.off[i]) * .14) * .78; p.off[i] += p.vel[i];
-        e += Math.abs(p.vel[i]) + Math.abs(target - p.off[i]);
-        q.push([x + nx * p.off[i] + PAD, y + ny * p.off[i] + PAD]);
-      });
       p.gl.style.setProperty('--mx', (px + PAD) + 'px'); p.gl.style.setProperty('--my', (py + PAD) + 'px');
-      if (e > .05) { busy = true; const d = smooth(q); p.gl.style.clipPath = `path('${d}')`; p.path.setAttribute('d', d); p.shp.setAttribute('d', d); p.cpp.setAttribute('d', d); p.glow.setAttribute('d', d); }
     }
-    if (busy || now < hold || Math.abs(sv) > .05) raf = requestAnimationFrame(frame);
   }
-  const kick = () => { hold = performance.now() + 1200; if (!raf) raf = requestAnimationFrame(frame); };
+  const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
   kick(); addEventListener('resize', kick);
   const bar = document.querySelector('.bar'); // the header pill gets the highlight only
   const barLight = e => { if (!bar) return; const r = bar.getBoundingClientRect(); bar.style.setProperty('--mx', (e ? e.clientX - r.left : -999) + 'px'); bar.style.setProperty('--my', (e ? e.clientY - r.top : -999) + 'px'); };
