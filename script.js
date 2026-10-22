@@ -58,11 +58,17 @@
     const ph = (t / dur) % 1, u = Math.max(0, (ph - .4) / .6), sw = u > 0 ? Math.sin(TAU * u) * Math.sin(Math.PI * u) * 1.3 : 0, cz = Math.cos(sw), sz = Math.sin(sw);
     const R = (x, y, z) => [x * cz - y * sz, x * sz + y * cz, z], shade = [blend(col, 255, .55), col, blend(col, 0, .3)];
     g.save(); g.translate(cx, cy); g.rotate(spinOverride !== undefined ? spinOverride : t * TAU / (dur * 2.5)); g.scale(s / 190, s / 190); g.translate(-PC[0], -PC[1]);
-    const bars = PBOX.map(b => { const c = R((b[0] + b[1]) / 2 - PL / 2, (b[2] + b[3]) / 2 - PL / 2, (b[4] + b[5]) / 2); return { b, d: c[0] + c[1] + c[2] }; }).sort((p, q) => q.d - p.d);
-    for (const { b } of bars) for (let a = 0; a < 3; a++) for (let e = 0; e < 2; e++) {
+    const faces = [];
+    for (const b of PBOX) for (let a = 0; a < 3; a++) for (let e = 0; e < 2; e++) {
       const n = [0, 0, 0]; n[a] = e ? 1 : -1; const rn = R(n[0], n[1], n[2]); if (rn[0] + rn[1] + rn[2] <= 1e-6) continue;
       const bb = (a + 1) % 3, cc = (a + 2) % 3, pt = (vb, vc) => { const p = [0, 0, 0]; p[a] = b[2 * a + e]; p[bb] = vb; p[cc] = vc; return pj(R(p[0] - PL / 2, p[1] - PL / 2, p[2])); };
       const q = [pt(b[2 * bb], b[2 * cc]), pt(b[2 * bb + 1], b[2 * cc]), pt(b[2 * bb + 1], b[2 * cc + 1]), pt(b[2 * bb], b[2 * cc + 1])];
+      const center = [0, 0, 0]; center[a] = b[2 * a + e]; center[bb] = (b[2 * bb] + b[2 * bb + 1]) / 2; center[cc] = (b[2 * cc] + b[2 * cc + 1]) / 2;
+      const rc = R(center[0] - PL / 2, center[1] - PL / 2, center[2]);
+      faces.push({ q, a, d: rc[0] + rc[1] + rc[2] });
+    }
+    faces.sort((p, q) => p.d - q.d);
+    for (const { q, a } of faces) {
       g.fillStyle = g.strokeStyle = shade[a === 2 ? 0 : a === 0 ? 1 : 2]; g.lineWidth = .8; g.lineJoin = 'round';
       g.beginPath(); q.forEach((v, i) => i ? g.lineTo(v[0], v[1]) : g.moveTo(v[0], v[1])); g.closePath(); g.fill(); g.stroke();
     }
